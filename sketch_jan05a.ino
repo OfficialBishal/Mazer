@@ -1,3 +1,12 @@
+/**
+ * sketch_jan05a.ino
+ * Prototype maze solver with ultrasonic collision avoidance.
+ *
+ * This file captures an earlier iteration of the firmware that mixed line
+ * following with ultrasonic obstacle detection. It is kept for reference and
+ * can be used as a starting point for experimenting with additional sensors.
+ */
+
 #define left_motor_positive 5
 #define left_motor_negative 4
 #define right_motor_positive 3
@@ -25,14 +34,13 @@ int fs = 0;
 #define led 12
 #define push_button 9
 
-
 int IR[6] = {0, 0, 0, 0, 0, 0};
 int IRF[3] = {0, 0, 0};
 
 int initial_motor_speed = 235;
 int rotating_speed = 80;
 int forward_speed = 235;
-int right_motor_speed = 0; //for the speed after PID control
+int right_motor_speed = 0; // for the speed after PID control
 int left_motor_speed = 0;
 
 int trigpin = 9;
@@ -42,17 +50,17 @@ long distance = 0;
 
 int move_certain = 50;
 
-
 int error;
-float kp = 78; //proportiona constant
+float kp = 78; // proportional constant
 float ki = 0;
 float kd = 125;
-float P, I, D, previousError = 0;;
+float P, I, D, previousError = 0;
+;
 int pid_value;
 
 char mode;
 int Status = 0;
-int buttom_reading;
+int button_reading;
 
 void led_signal(int times);
 
@@ -61,11 +69,11 @@ void PIDmotor_control();
 
 void readIRvalueAlpha();
 void readIRvalueAlpha1();
-void readIRvalue();     //to read sensor value and calculate error as well mode
+void readIRvalue(); // to read sensor value and calculate error as well mode
 void readIRvalue1();
 void readIRvalue2();
-void Set_motion();
-void Set_motion1();
+void set_motion();
+void set_motion1();
 
 void dryrun();
 void actualrun();
@@ -75,7 +83,7 @@ char path[100] = "";
 unsigned char pathLength = 0; // the length of the path
 int pathIndex = 0;
 void setmotionactual();
-void mazeTurn (char dir);
+void mazeTurn(char dir);
 
 void forward(int spd1, int spd2);
 void left(int spd);
@@ -97,12 +105,10 @@ void manageR();
 //-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 //---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-void setup()
-{
+void setup() {
   // put your setup code here, to run once:
   Serial.begin(9600);
-  for (int i = 2; i <= 5; i++)
-  {
+  for (int i = 2; i <= 5; i++) {
     pinMode(i, OUTPUT);
   }
   pinMode(A0, INPUT);
@@ -126,11 +132,10 @@ void setup()
   digitalWrite(right_motor_positive, LOW);
   digitalWrite(right_motor_negative, LOW);
   digitalWrite(led, LOW);
-  //pinMode(frontir, INPUT);
+  // pinMode(frontir, INPUT);
 }
 
-void loop()
-{ 
+void loop() {
   readIRvalueAlpha();
   if (mode == 'F' && error == 0) {
     digitalWrite(led, HIGH);
@@ -138,14 +143,11 @@ void loop()
   digitalWrite(led, LOW);
   // put your main code here, to run repeatedly:
 
-  buttom_reading = digitalRead(push_button);
-  if (buttom_reading == HIGH && Status == 0)
-  {
+  button_reading = digitalRead(push_button);
+  if (button_reading == HIGH && Status == 0) {
     led_signal(5);
     dryrun();
-  }
-  else if (buttom_reading == HIGH && Status == 1)
-  {
+  } else if (button_reading == HIGH && Status == 1) {
     led_signal(5);
     actualrun();
     Status = 1;
@@ -153,10 +155,8 @@ void loop()
   }
 }
 
-void led_signal(int times)
-{
-  for (int i = 0; i <= times; i++)
-  {
+void led_signal(int times) {
+  for (int i = 0; i <= times; i++) {
     digitalWrite(led, HIGH);
     delay(50);
     digitalWrite(led, LOW);
@@ -164,27 +164,26 @@ void led_signal(int times)
   }
 }
 
-//dryrun begins------------------------------------------------------------------------------------------------------------------
-void dryrun()
-{
-  while (Status == 0)
-  {
+// dryrun
+// begins------------------------------------------------------------------------------------------------------------------
+void dryrun() {
+  while (Status == 0) {
     readIRvalueAlpha();
-    //USsensor();
+    // USsensor();
     set_motion();
   }
 }
 
-//ReadIRvalue begins----------------------------------------------------------------------------------------------------------------------------------
+// ReadIRvalue
+// begins----------------------------------------------------------------------------------------------------------------------------------
 void readIRvalueAlpha() {
   readIRvalue();
   readIRvalue1();
   readIRvalue2();
 
-  //display();
+  // display();
 }
-void readIRvalueAlpha1()
-{
+void readIRvalueAlpha1() {
   IR[0] = digitalRead(S1);
   IR[1] = digitalRead(S2);
   IR[2] = digitalRead(S3);
@@ -194,106 +193,105 @@ void readIRvalueAlpha1()
   IRF[0] = digitalRead(F1);
   IRF[1] = digitalRead(F2);
   IRF[2] = digitalRead(F3);
-  //fs = digitalRead(frontsensor);
+  // fs = digitalRead(frontsensor);
 
   //  if (fs == w) {
   //    mode = "O";
   //    error = 0;
   //  }
 
-  if ( IR[0] == w && IR[1] == w && IR[2] == w && IR[4] == b && IR[5] == b && IRF[0] == b && IRF[1] == b && IRF[2] == b) //for pure left
+  if (IR[0] == w && IR[1] == w && IR[2] == w && IR[4] == b && IR[5] == b &&
+      IRF[0] == b && IRF[1] == b && IRF[2] == b) // for pure left
   {
     mode = 'L';
     error = 0;
-  }
-  else if (IR[3] == w && IRF[0] == w && IRF[1] == b && IRF[2] == b) //FOR PURE LEFT AT 135
+  } else if (IR[3] == w && IRF[0] == w && IRF[1] == b &&
+             IRF[2] == b) // FOR PURE LEFT AT 135
   {
     mode = 'L';
     error = 0;
-  }
-  else if (IR[0] == w && IR[1] == w && IR[2] == w && IR[4] == b && IR[5] == b && IRF[0] == b && IRF[1] == b && IRF[2] == w) //pure left(90) and right(45)
+  } else if (IR[0] == w && IR[1] == w && IR[2] == w && IR[4] == b &&
+             IR[5] == b && IRF[0] == b && IRF[1] == b &&
+             IRF[2] == w) // pure left(90) and right(45)
   {
     mode = 'L';
     error = 0;
-  }
-  else if (IR[0] == w && IR[1] == w && IR[2] == w && IR[4] == b && IR[5] == b && IRF[0] == b && IRF[1] == w && IRF[2] == b) //straight and left(90)
+  } else if (IR[0] == w && IR[1] == w && IR[2] == w && IR[4] == b &&
+             IR[5] == b && IRF[0] == b && IRF[1] == w &&
+             IRF[2] == b) // straight and left(90)
   {
     mode = 'L';
     error = 0;
   }
 
-  else if ( IR[0] == w && IR[1] == w && IR[2] == w && IR[3] == w && IR[4] == w && IR[5] == w && IRF[0] == b && IRF[1] == b && IRF[2] == b ) // AT T
+  else if (IR[0] == w && IR[1] == w && IR[2] == w && IR[3] == w && IR[4] == w &&
+           IR[5] == w && IRF[0] == b && IRF[1] == b && IRF[2] == b) // AT T
   {
     mode = 'L';
     error = 0;
   }
 
-  else if (IR[0] == b && IR[1] == b && IR[3] == w && IR[4] == w && IR[5] == w && IRF[0] == b && IRF[1] == b && IRF[2] == b) //pure right(90)
+  else if (IR[0] == b && IR[1] == b && IR[3] == w && IR[4] == w && IR[5] == w &&
+           IRF[0] == b && IRF[1] == b && IRF[2] == b) // pure right(90)
   {
     mode = 'R';
     error = 0;
-  }
-  else if (IR[0] == b && IR[1] == b && IR[3] == w && IR[4] == w && IR[5] == w && IRF[0] == w && IRF[1] == b && IRF[2] == b) //left(135) and pure right(90)
+  } else if (IR[0] == b && IR[1] == b && IR[3] == w && IR[4] == w &&
+             IR[5] == w && IRF[0] == w && IRF[1] == b &&
+             IRF[2] == b) // left(135) and pure right(90)
   {
     mode = 'L';
     error = 0;
-  }
-  else if (IR[2] == w && IRF[0] == b && IRF[1] == b && IRF[2] == w) //pure right(45)
+  } else if (IR[2] == w && IRF[0] == b && IRF[1] == b &&
+             IRF[2] == w) // pure right(45)
   {
     mode = 'R';
     error = 0;
-  }
-  else if (IR[0] == b && IR[1] == b && IR[3] == w && IR[4] == w && IR[5] == w && IRF[0] == b && IRF[1] == w && IRF[2] == b) //straight right
+  } else if (IR[0] == b && IR[1] == b && IR[3] == w && IR[4] == w &&
+             IR[5] == w && IRF[0] == b && IRF[1] == w &&
+             IRF[2] == b) // straight right
   {
     mode = 'S';
     error = 0;
-  }
-  else if (IR[0] == w && IR[1] == w && IR[2] == w && IR[3] == w && IR[4] == w && IR[5] == w && IRF[0] == b && IRF[1] == w && IRF[2] == b) //cross
+  } else if (IR[0] == w && IR[1] == w && IR[2] == w && IR[3] == w &&
+             IR[4] == w && IR[5] == w && IRF[0] == b && IRF[1] == w &&
+             IRF[2] == b) // cross
   {
     mode = 'L';
     error = 0;
-  }
-  else if ((IR[2] == w || IR[3] == w ) && IRF[0] == w && IRF[1] == b && IRF[2] == w) //case Y
+  } else if ((IR[2] == w || IR[3] == w) && IRF[0] == w && IRF[1] == b &&
+             IRF[2] == w) // case Y
   {
     mode = 'L';
     error = 0;
   }
 
-  else if (IR[0] == b && IR[1] == b && IR[3] == b && IR[4] == b && IR[5] == b && IRF[0] == b && IRF[1] == b && IRF[2] == b) //dead end
+  else if (IR[0] == b && IR[1] == b && IR[3] == b && IR[4] == b && IR[5] == b &&
+           IRF[0] == b && IRF[1] == b && IRF[2] == b) // dead end
   {
     mode = 'N';
     error = 0;
   }
 
-  else if (IR[1] == w && IR[2] == b && IR[3] == b && IR[4] == b )
-  {
+  else if (IR[1] == w && IR[2] == b && IR[3] == b && IR[4] == b) {
     error = -2;
     mode = 'F';
-  }
-  else if (IR[1] == w && IR[2] == w && IR[3] == b && IR[4] == b )
-  {
+  } else if (IR[1] == w && IR[2] == w && IR[3] == b && IR[4] == b) {
     error = -1;
     mode = 'F';
-  }
-  else if (IR[1] == b && IR[2] == w && IR[3] == w && IR[4] == b)
-  {
+  } else if (IR[1] == b && IR[2] == w && IR[3] == w && IR[4] == b) {
     error = 0;
     mode = 'F';
   }
 
-  else if (IR[1] == b && IR[2] == b && IR[3] == w && IR[4] == w)
-  {
+  else if (IR[1] == b && IR[2] == b && IR[3] == w && IR[4] == w) {
     error = 1;
     mode = 'F';
-  }
-  else if (IR[1] == b && IR[2] == b && IR[3] == b && IR[4] == w)
-  {
+  } else if (IR[1] == b && IR[2] == b && IR[3] == b && IR[4] == w) {
     error = 2;
     mode = 'F';
   }
-
 }
-
 
 void readIRvalue() {
   IR[0] = digitalRead(S1);
@@ -307,65 +305,56 @@ void readIRvalue() {
   IRF[1] = digitalRead(F2);
   IRF[2] = digitalRead(F3);
 
-  //fs = digitalRead(frontsensor);
+  // fs = digitalRead(frontsensor);
 }
 void readIRvalue1() {
   //------------------------------------------------------------------------------------------
-  if (IR[0] == b && IR[1] == b && IR[2] == b && IR[3] == b && IR[4] == b && IR[5] == b)
-  {
-    mode = 'N';  //NO LINE
+  if (IR[0] == b && IR[1] == b && IR[2] == b && IR[3] == b && IR[4] == b &&
+      IR[5] == b) {
+    mode = 'N'; // NO LINE
     error = 0;
   }
   //------------------------------------------------------------------------------------------
-  else if ( IR[0] == w && IR[1] == w && IR[2] == w && IR[3] == w && IR[4] == w && IR[5] == w)
-  {
-    mode = 'S';//Stop Condition
+  else if (IR[0] == w && IR[1] == w && IR[2] == w && IR[3] == w && IR[4] == w &&
+           IR[5] == w) {
+    mode = 'S'; // Stop Condition
     error = 0;
   }
   //-----------------------------Check for Right & Left-------------------------
-  else if ( IR[0] == b && IR[1] == b && IR[4] == w && IR[5] == w)
-  {
-    mode = 'R';//90 degree turn
+  else if (IR[0] == b && IR[1] == b && IR[4] == w && IR[5] == w) {
+    mode = 'R'; // 90 degree turn
     error = 0;
-  }
-  else if ( IR[0] == w && IR[1] == w && IR[4] == b && IR[5] == b)
-  {
-    mode = 'L'; //90 degree turn
+  } else if (IR[0] == w && IR[1] == w && IR[4] == b && IR[5] == b) {
+    mode = 'L'; // 90 degree turn
     error = 0;
   }
   //---------------------------------------Forward------------------------------------------
-  else if (IR[0] == b && IR[1] == w && IR[2] == b && IR[3] == b && IR[4] == b && IR[5] == b)
-  {
-    error = -3 ;
+  else if (IR[0] == b && IR[1] == w && IR[2] == b && IR[3] == b && IR[4] == b &&
+           IR[5] == b) {
+    error = -3;
     mode = 'F';
-  }
-  else if (IR[0] == b && IR[1] == w && IR[2] == w && IR[3] == b && IR[4] == b && IR[5] == b)
-  {
+  } else if (IR[0] == b && IR[1] == w && IR[2] == w && IR[3] == b &&
+             IR[4] == b && IR[5] == b) {
     error = -2;
     mode = 'F';
-  }
-  else if (IR[0] == b && IR[1] == b && IR[2] == w && IR[3] == b && IR[4] == b && IR[5] == b)
-  {
+  } else if (IR[0] == b && IR[1] == b && IR[2] == w && IR[3] == b &&
+             IR[4] == b && IR[5] == b) {
     error = -1;
     mode = 'F';
-  }
-  else if (IR[0] == b && IR[1] == b && IR[2] == w && IR[3] == w && IR[4] == b && IR[5] == b)
-  {
+  } else if (IR[0] == b && IR[1] == b && IR[2] == w && IR[3] == w &&
+             IR[4] == b && IR[5] == b) {
     error = 0;
     mode = 'F';
-  }
-  else if (IR[0] == b && IR[1] == b && IR[2] == b && IR[3] == w && IR[4] == b && IR[5] == b)
-  {
+  } else if (IR[0] == b && IR[1] == b && IR[2] == b && IR[3] == w &&
+             IR[4] == b && IR[5] == b) {
     error = 1;
     mode = 'F';
-  }
-  else if (IR[0] == b && IR[1] == b && IR[2] == b && IR[3] == w && IR[4] == w && IR[5] == b)
-  {
+  } else if (IR[0] == b && IR[1] == b && IR[2] == b && IR[3] == w &&
+             IR[4] == w && IR[5] == b) {
     error = 2;
     mode = 'F';
-  }
-  else if (IR[0] == b && IR[1] == b && IR[2] == b && IR[3] == b && IR[4] == w && IR[5] == b)
-  {
+  } else if (IR[0] == b && IR[1] == b && IR[2] == b && IR[3] == b &&
+             IR[4] == w && IR[5] == b) {
     error = 3;
     mode = 'F';
   }
@@ -375,36 +364,33 @@ void readIRvalue2() {
   if (mode == 'F' && (error == 0 || error == 1 || error == -1)) {
 
     if (IRF[0] == b && IRF[1] == w && IRF[2] == w) {
-//      move_inch();
-//      readIRvalue();
-//      readIRvalue1();
+      //      move_inch();
+      //      readIRvalue();
+      //      readIRvalue1();
       do {
         calculatePID();
-      PIDmotor_control();
-      readIRvalue();
-      readIRvalue1();
-      }while((mode == 'R' && (IRF[0] != b && IRF[1] != b && IRF[2] != b)) || (mode != 'R' && (IRF[0] != b && IRF[1] != w && IRF[2] != b)) || (mode != 'F' && (IRF[0] != w && IRF[1] != b && IRF[2] != b)) );
+        PIDmotor_control();
+        readIRvalue();
+        readIRvalue1();
+      } while ((mode == 'R' && (IRF[0] != b && IRF[1] != b && IRF[2] != b)) ||
+               (mode != 'R' && (IRF[0] != b && IRF[1] != w && IRF[2] != b)) ||
+               (mode != 'F' && (IRF[0] != w && IRF[1] != b && IRF[2] != b)));
       if (mode == 'R' && (IRF[0] == b && IRF[1] == b && IRF[2] == b)) {
         mode = 'R';
-      }
-      else if (mode == 'R' && (IRF[0] == b && IRF[1] == w && IRF[2] == b)) {
+      } else if (mode == 'R' && (IRF[0] == b && IRF[1] == w && IRF[2] == b)) {
         mode = 'Z';
-      }
-      else if (mode == 'F' && (IRF[0] == w && IRF[1] == b && IRF[2] == b)) {
+      } else if (mode == 'F' && (IRF[0] == w && IRF[1] == b && IRF[2] == b)) {
         mode = 'L';
       }
-    }
-    else if (IRF[0] == w && IRF[1] == w && IRF[2] == b) {
+    } else if (IRF[0] == w && IRF[1] == w && IRF[2] == b) {
       move_inch();
       readIRvalue();
       readIRvalue1();
       if (mode == 'L' && (IRF[0] == b && IRF[1] == b && IRF[2] == b)) {
         mode = 'L';
-      }
-      else if (mode == 'L' && (IRF[0] == b && IRF[1] == w && IRF[2] == b)) {
+      } else if (mode == 'L' && (IRF[0] == b && IRF[1] == w && IRF[2] == b)) {
         mode = 'L';
-      }
-      else if (mode == 'F' && (IRF[0] == b && IRF[1] == b && IRF[2] == w)) {
+      } else if (mode == 'F' && (IRF[0] == b && IRF[1] == b && IRF[2] == w)) {
         mode = 'L';
       }
     }
@@ -416,8 +402,7 @@ void readIRvalue2() {
       if (mode == 'F' && (IRF[0] == b && IRF[1] == b && IRF[2] == b)) {
         mode = 'R';
       }
-    }
-    else if (IRF[0] == w && IRF[1] == b && IRF[2] == b) {
+    } else if (IRF[0] == w && IRF[1] == b && IRF[2] == b) {
       move_inch();
       readIRvalue();
       readIRvalue1();
@@ -431,108 +416,95 @@ void readIRvalue2() {
       readIRvalue1();
 
       mode = 'L';
-
     }
   }
 }
 
+// set motion
+// begins------------------------------------------------------------------------------------------------------------------------------
+void set_motion1() {
+  switch (mode) {
+  case 'O':
+    stop_motor();
+    backward(forward_speed, forward_speed);
+    delay(10);
+    goAndTurnLeft();
+    recIntersection('B');
+  case 'L':
+    // led_signal(1);
+    goAndTurnLeft();
+    recIntersection('L');
+    break;
 
+  case 'R':
+    // led_signal(1);
+    goAndTurnRight();
+    recIntersection('R');
+    break;
 
-//set motion begins------------------------------------------------------------------------------------------------------------------------------
-void set_motion1()
-{
-  switch (mode)
-  {
-    case 'O':
-      stop_motor();
-      backward(forward_speed, forward_speed);
-      delay(10);
-      goAndTurnLeft();
-      recIntersection('B');
-    case 'L':
-      // led_signal(1);
-      goAndTurnLeft();
-      recIntersection('L');
-      break;
+  case 'Z':
+    // led_signal(1);
+    recIntersection('S');
+    break;
 
-    case 'R':
-      //led_signal(1);
-      goAndTurnRight();
-      recIntersection('R');
-      break;
+  case 'S':
+    move_inch();
+    readIRvalueAlpha();
+    if (mode == 'S') {
+      maze_end();
+    }
+    break;
 
-    case 'Z':
-      //led_signal(1);
-      recIntersection('S');
-      break;
+  case 'N':
+    stop_motor();
+    goAndTurnLeft();
+    recIntersection('B');
+    break;
 
-    case 'S':
-      move_inch();
-      readIRvalueAlpha();
-      if (mode == 'S')
-      {
-        maze_end();
-      }
-      break;
-
-    case 'N':
-      stop_motor();
-      goAndTurnLeft();
-      recIntersection('B');
-      break;
-
-    case 'F':
-      calculatePID();
-      PIDmotor_control();
-      break;
-
+  case 'F':
+    calculatePID();
+    PIDmotor_control();
+    break;
   }
 }
 
-void set_motion()
-{
-  switch (mode)
-  {
-    case 'N':
-      stop_motor();
-      goAndTurnLeft();
-      recIntersection('B');
-      break;
-    case 'S':
-      move_inch();
-      readIRvalue();
-      readIRvalue1();
-      if (mode == 'S')
-      {
-        maze_end();
-      }
-      else
-      {
-        goAndTurnLeft();
-        recIntersection('L');
-      }
-      break;
-    case'R':
-      goAndTurnRight();
-      recIntersection('R');
-      break;
-    case 'Z':
-      recIntersection('S');
-      break;
-    case 'L':
+void set_motion() {
+  switch (mode) {
+  case 'N':
+    stop_motor();
+    goAndTurnLeft();
+    recIntersection('B');
+    break;
+  case 'S':
+    move_inch();
+    readIRvalue();
+    readIRvalue1();
+    if (mode == 'S') {
+      maze_end();
+    } else {
       goAndTurnLeft();
       recIntersection('L');
-      break;
-    case 'F':
-      calculatePID();
-      PIDmotor_control();
-      break;
+    }
+    break;
+  case 'R':
+    goAndTurnRight();
+    recIntersection('R');
+    break;
+  case 'Z':
+    recIntersection('S');
+    break;
+  case 'L':
+    goAndTurnLeft();
+    recIntersection('L');
+    break;
+  case 'F':
+    calculatePID();
+    PIDmotor_control();
+    break;
   }
 }
 
-
-void forward(int spd1, int spd2)
-{
+void forward(int spd1, int spd2) {
   analogWrite(en1, spd1);
   analogWrite(en2, spd2);
   digitalWrite(left_motor_positive, LOW);
@@ -545,8 +517,7 @@ void forward(int spd1, int spd2)
   Serial.println(spd2);
 }
 
-void backward(int spd1, int spd2)
-{
+void backward(int spd1, int spd2) {
   analogWrite(en1, spd1);
   analogWrite(en2, spd2);
   digitalWrite(left_motor_positive, HIGH);
@@ -559,9 +530,8 @@ void backward(int spd1, int spd2)
   Serial.println(spd2);
 }
 
-void left(int spd)
-{
-  analogWrite(en1, spd+10);
+void left(int spd) {
+  analogWrite(en1, spd + 10);
   analogWrite(en2, spd);
   digitalWrite(left_motor_positive, HIGH);
   digitalWrite(left_motor_negative, LOW);
@@ -572,10 +542,9 @@ void left(int spd)
   Serial.println(spd);
 }
 
-void right(int spd)
-{
+void right(int spd) {
   analogWrite(en1, spd);
-  analogWrite(en2, spd-10);
+  analogWrite(en2, spd - 10);
   digitalWrite(left_motor_positive, LOW);
   digitalWrite(left_motor_negative, HIGH);
   digitalWrite(right_motor_positive, HIGH);
@@ -585,8 +554,7 @@ void right(int spd)
   Serial.println(spd);
 }
 
-void stop_motor()
-{
+void stop_motor() {
   analogWrite(en1, 0);
   analogWrite(en2, 0);
   digitalWrite(left_motor_positive, LOW);
@@ -597,29 +565,26 @@ void stop_motor()
   Serial.println("stop motor.......");
 }
 
-void move_extra()
-{
+void move_extra() {
   forward(forward_speed, forward_speed);
   delay(move_certain);
   backward(forward_speed, forward_speed);
   stop_motor();
 }
 
-void move_inch()
-{
+void move_inch() {
   forward(forward_speed, forward_speed);
   delay(move_certain);
   backward(forward_speed, forward_speed);
   stop_motor();
 }
 
-void goAndTurnLeft()
-{
+void goAndTurnLeft() {
   stop_motor();
   backward(forward_speed, forward_speed);
   delay(1);
   stop_motor();
-  //while(1);
+  // while(1);
   move_extra();
   readIRvalueAlpha();
   left(rotating_speed);
@@ -635,17 +600,16 @@ void goAndTurnLeft()
   left(rotating_speed);
   delay(5);
   stop_motor();
-  //while(1);
-  //delay(50);
+  // while(1);
+  // delay(50);
 }
 
-void goAndTurnRight()
-{
+void goAndTurnRight() {
   stop_motor();
   backward(forward_speed, forward_speed);
   delay(1);
   stop_motor();
-  //while(1);
+  // while(1);
   move_extra();
   readIRvalueAlpha();
   right(rotating_speed);
@@ -660,9 +624,8 @@ void goAndTurnRight()
   stop_motor();
   right(rotating_speed);
   delay(5);
-  stop_motor();\
-  //while(1);
-  //delay(50);
+  stop_motor(); // while(1);
+                // delay(50);
 
   //
   //  stop_motor();
@@ -684,26 +647,21 @@ void goAndTurnRight()
   //
 }
 
-void maze_end()
-{
+void maze_end() {
   Status++;
   stop_motor();
   led_signal(20);
-  //led_end(5000);
+  // led_end(5000);
 }
 
-
-void led_end(int timess)
-{
+void led_end(int timess) {
   Serial.println("led signal on......");
   digitalWrite(led, HIGH);
   delay(timess);
   digitalWrite(led, LOW);
 }
 
-
-void calculatePID()
-{
+void calculatePID() {
   P = error;
   I = I + error;
   D = error - previousError;
@@ -711,95 +669,81 @@ void calculatePID()
   previousError = error;
 }
 
-void PIDmotor_control()
-{
+void PIDmotor_control() {
   right_motor_speed = initial_motor_speed - pid_value;
   left_motor_speed = initial_motor_speed + pid_value;
   right_motor_speed = constrain(right_motor_speed, 0, initial_motor_speed);
   left_motor_speed = constrain(left_motor_speed, 0, initial_motor_speed);
   forward(left_motor_speed, right_motor_speed);
-
 }
 
-
-//actualrun-----------------------------------------------------------------------------------------------------
-void actualrun(void)
-{
-  while (Status == 1)
-  {
+// actualrun-----------------------------------------------------------------------------------------------------
+void actualrun(void) {
+  while (Status == 1) {
     readIRvalueAlpha();
     setmotionactual();
   }
 }
 
-//actual runfunctions--------------------------------------------------------------------------------------------
-void setmotionactual()
-{
-  switch (mode)
-  {
-    case 'F':
-      calculatePID();
-      PIDmotor_control();
-      break;
-    case 'N':
-      if (pathIndex >= pathLength)
-        maze_end();
-      else
-      {
-        mazeTurn (path[pathIndex]);
-        pathIndex++;
-      }
-      break;
-    case 'L':
-      if (pathIndex >= pathLength)
-        maze_end();
-      else
-      {
-        mazeTurn (path[pathIndex]);
-        pathIndex++;
-      }
-      break;
-    case 'R':
-      if (pathIndex >= pathLength)
-        maze_end();
-      else
-      {
-        mazeTurn (path[pathIndex]);
-        pathIndex++;
-      }
-      break;
+// actual
+// runfunctions--------------------------------------------------------------------------------------------
+void setmotionactual() {
+  switch (mode) {
+  case 'F':
+    calculatePID();
+    PIDmotor_control();
+    break;
+  case 'N':
+    if (pathIndex >= pathLength)
+      maze_end();
+    else {
+      mazeTurn(path[pathIndex]);
+      pathIndex++;
+    }
+    break;
+  case 'L':
+    if (pathIndex >= pathLength)
+      maze_end();
+    else {
+      mazeTurn(path[pathIndex]);
+      pathIndex++;
+    }
+    break;
+  case 'R':
+    if (pathIndex >= pathLength)
+      maze_end();
+    else {
+      mazeTurn(path[pathIndex]);
+      pathIndex++;
+    }
+    break;
   }
-
 }
 
-void recIntersection(char Direction)
-{
+void recIntersection(char Direction) {
   path[pathLength] = Direction; // Store the intersection in the path variable.
-  pathLength ++;
+  pathLength++;
   simplifyPath(); // Simplify the learned path.
 }
 
-void simplifyPath()
-{
+void simplifyPath() {
   // only simplify the path if the second-to-last turn was a 'B'
   if (pathLength < 3 || path[pathLength - 2] != 'B')
     return;
 
   int totalAngle = 0;
   int i;
-  for (i = 1; i <= 3; i++)
-  {
-    switch (path[pathLength - i])
-    {
-      case 'R':
-        totalAngle += 90;
-        break;
-      case 'L':
-        totalAngle += 270;
-        break;
-      case 'B':
-        totalAngle += 180;
-        break;
+  for (i = 1; i <= 3; i++) {
+    switch (path[pathLength - i]) {
+    case 'R':
+      totalAngle += 90;
+      break;
+    case 'L':
+      totalAngle += 270;
+      break;
+    case 'B':
+      totalAngle += 180;
+      break;
     }
   }
 
@@ -807,67 +751,66 @@ void simplifyPath()
   totalAngle = totalAngle % 360;
 
   // Replace all of those turns with a single one.
-  switch (totalAngle)
-  {
-    case 0:
-      path[pathLength - 3] = 'S';
-      break;
-    case 90:
-      path[pathLength - 3] = 'R';
-      break;
-    case 180:
-      path[pathLength - 3] = 'B';
-      break;
-    case 270:
-      path[pathLength - 3] = 'L';
-      break;
+  switch (totalAngle) {
+  case 0:
+    path[pathLength - 3] = 'S';
+    break;
+  case 90:
+    path[pathLength - 3] = 'R';
+    break;
+  case 180:
+    path[pathLength - 3] = 'B';
+    break;
+  case 270:
+    path[pathLength - 3] = 'L';
+    break;
   }
   // The path is now two steps shorter.
   pathLength -= 2;
 }
 
-void mazeTurn (char dir)
-{
-  switch (dir)
-  {
-    case 'L': // Turn Left
-      goAndTurnLeft();
-      break;
+void mazeTurn(char dir) {
+  switch (dir) {
+  case 'L': // Turn Left
+    goAndTurnLeft();
+    break;
 
-    case 'R': // Turn Right
-      goAndTurnRight();
-      break;
+  case 'R': // Turn Right
+    goAndTurnRight();
+    break;
 
-    case 'B': // Turn Back
-      goAndTurnLeft();
-      break;
+  case 'B': // Turn Back
+    goAndTurnLeft();
+    break;
 
-    case 'S': // Go Straight
-      move_extra();
-      break;
+  case 'S': // Go Straight
+    move_extra();
+    break;
   }
 }
 
-//loop fixing functions--------------------------------------------------------------------------------------------
+// loop fixing
+// functions--------------------------------------------------------------------------------------------
 void loopreducing() {
   i = 0;
   while ((i + 4) < pathLength) {
-    if (path[i + 1] == 'R' && path[i + 2] == 'R' && path[i + 3] == 'R' && path[i] == 'S' && path[i + 4] == 'L') {
+    if (path[i + 1] == 'R' && path[i + 2] == 'R' && path[i + 3] == 'R' &&
+        path[i] == 'S' && path[i + 4] == 'L') {
       path[i] = 'B';
       j = i + 1;
       manage();
-    }
-    else if (path[i + 1] == 'R' && path[i + 2] == 'R' && path[i + 3] == 'R' && path[i] == 'L' && path[i + 4] == 'S') {
+    } else if (path[i + 1] == 'R' && path[i + 2] == 'R' && path[i + 3] == 'R' &&
+               path[i] == 'L' && path[i + 4] == 'S') {
       path[i] = 'B';
       j = i + 1;
       manage();
-    }
-    else if (path[i + 1] == 'R' && path[i + 2] == 'R' && path[i + 3] == 'R' && path[i] == 'L' && path[i + 4] == 'L') {
+    } else if (path[i + 1] == 'R' && path[i + 2] == 'R' && path[i + 3] == 'R' &&
+               path[i] == 'L' && path[i + 4] == 'L') {
       path[i] = 'R';
       j = i + 1;
       manage();
-    }
-    else if (path[i + 1] == 'R' && path[i + 2] == 'R' && path[i + 3] == 'R' && path[i + 4] == 'R' && path[i] == 'L' && path[i + 5] == 'L') {
+    } else if (path[i + 1] == 'R' && path[i + 2] == 'R' && path[i + 3] == 'R' &&
+               path[i + 4] == 'R' && path[i] == 'L' && path[i + 5] == 'L') {
       path[i] = 'B';
       j = i + 1;
       manageR();
@@ -886,19 +829,17 @@ void finalreducing() {
     }
     int totalAngle = 0;
     int i;
-    for (i = 0; i <= 2; i++)
-    {
-      switch (path[j + i])
-      {
-        case 'R':
-          totalAngle += 90;
-          break;
-        case 'L':
-          totalAngle += 270;
-          break;
-        case 'B':
-          totalAngle += 180;
-          break;
+    for (i = 0; i <= 2; i++) {
+      switch (path[j + i]) {
+      case 'R':
+        totalAngle += 90;
+        break;
+      case 'L':
+        totalAngle += 270;
+        break;
+      case 'B':
+        totalAngle += 180;
+        break;
       }
     }
 
@@ -906,20 +847,19 @@ void finalreducing() {
     totalAngle = totalAngle % 360;
 
     // Replace all of those turns with a single one.
-    switch (totalAngle)
-    {
-      case 0:
-        path[j] = 'S';
-        break;
-      case 90:
-        path[j] = 'R';
-        break;
-      case 180:
-        path[j] = 'B';
-        break;
-      case 270:
-        path[j] = 'L';
-        break;
+    switch (totalAngle) {
+    case 0:
+      path[j] = 'S';
+      break;
+    case 90:
+      path[j] = 'R';
+      break;
+    case 180:
+      path[j] = 'B';
+      break;
+    case 270:
+      path[j] = 'L';
+      break;
     }
     int k = j + 1;
     while ((k + 2) < pathLength) {
